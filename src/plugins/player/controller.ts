@@ -202,6 +202,8 @@ export const initUnifiedPlayerController = () => {
         }
         break
       case 'ended':
+        // 已暂停或仅恢复元数据时，迟到的结束事件不能触发自动切歌。
+        if (Platform.OS === 'ios' && !isPlaybackRequested()) break
         global.lx.playerTrackId = ''
         global.app_event.playerPause()
         global.app_event.pause()

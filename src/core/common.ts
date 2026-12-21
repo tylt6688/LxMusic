@@ -1,6 +1,7 @@
 import { Keyboard } from 'react-native'
 import { exitApp as utilExitApp } from '@/utils/nativeModules/utils'
 import { destroy as destroyPlayer } from '@/plugins/player/utils'
+import { setPlaybackRequested } from '@/core/player/playStatus'
 import { initSetting as initAppSetting } from '@/config/setting'
 import { setLanguage as applyLanguage } from '@/lang/i18n'
 
@@ -45,6 +46,7 @@ export const exitApp = (reason: string) => {
   console.log('Handle Exit App, Reason: ' + reason)
   if (isDestroying) return
   isDestroying = true
+  setPlaybackRequested(false)
   void Promise.all([
     destroyPlayer(),
   ]).finally(() => {

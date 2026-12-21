@@ -2,7 +2,9 @@
 import TrackPlayer, { Event as TPEvent } from 'react-native-track-player'
 import { Platform } from 'react-native'
 import { pause, play, playNext, playPrev } from '@/core/player/player'
+import { getPlaybackRequestVersion, isPlaybackRequested } from '@/core/player/playStatus'
 import { markTimeoutExitInteraction } from '@/core/player/timeoutExit'
+import { onHeadphonesDisconnected } from '@/utils/nativeModules/utils'
 import { initUnifiedPlayerController } from './controller'
 import { exitApp } from '@/core/common'
 import playerState from '@/store/player/state'
@@ -10,6 +12,29 @@ import settingState from '@/store/setting/state'
 
 let isInitialized = false
 let shouldResumeAfterDuck = false
+let interrupted: { version: number, music: LX.Player.PlayMusic } | null = null
+
+const handleIOSInterruption = (paused?: boolean, permanent?: boolean) => {
+  // RNTrackPlayer 在中断结束且系统未建议恢复时同时发送 paused 和 permanent。
+  if (permanent || paused !== true) {
+    const pending = interrupted
+    interrupted = null
+    if (
+      paused === false && !permanent && pending &&
+      pending.version === getPlaybackRequestVersion() &&
+      pending.music === playerState.playMusicInfo.musicInfo && !global.lx.isPlayedStop
+    ) {
+      play()
+    }
+    return
+  }
+
+  // 恢复上次歌曲信息也会建立音频会话。只有原本请求播放的歌曲才可恢复。
+  const music = playerState.playMusicInfo.musicInfo
+  if (!music || !isPlaybackRequested() || !playerState.isPlay || global.lx.isPlayedStop) return
+  void pause()
+  interrupted = { version: getPlaybackRequestVersion(), music }
+}
 
 const registerPlaybackService = async() => {
   if (isInitialized) return
@@ -44,25 +69,26 @@ const registerPlaybackService = async() => {
 
   TrackPlayer.addEventListener(TPEvent.RemoteStop, () => {
     // console.log('remote-stop')
+    interrupted = null
     shouldResumeAfterDuck = false
     global.lx.isPlayedStop = false
     exitApp('Remote Stop')
   })
 
-  TrackPlayer.addEventListener(TPEvent.RemoteDuck, ({ permanent, paused }) => {
-    const handleAudioFocus = settingState.setting['player.isHandleAudioFocus']
+  onHeadphonesDisconnected(() => {
+    // 拔掉耳机后，即使中断稍后结束也不能从扬声器继续播放。
+    interrupted = null
+    if (isPlaybackRequested()) void pause()
+  })
 
-    // 设置关闭：不希望被其他 App 打断。
-    // 首选由 iOS 的 mixWithOthers（原生 setupPlayer 在 mixWithOthers 时使用 .default policy 确保生效）
-    // 避免系统中断；若仍收到中断事件（兜底，如来电），立即恢复播放。
-    if (!handleAudioFocus) {
+  TrackPlayer.addEventListener(TPEvent.RemoteDuck, ({ permanent, paused }) => {
+    // iOS 的混音开关由 setupPlayer 配置，收到中断本身不能作为播放指令。
+    if (Platform.OS === 'ios') return handleIOSInterruption(paused, permanent)
+    if (!settingState.setting['player.isHandleAudioFocus']) {
       if (paused) void play()
       return
     }
 
-    // 系统明确告知中断结束后不应恢复（被其他 App 永久接管、来电等）。
-    // 但若本次中断开始时我们确实在播放（仅没收到 shouldResume 信号），仍恢复，
-    // 满足“其他 App 没声音了自动恢复”的预期。
     if (permanent) {
       if (shouldResumeAfterDuck) {
         shouldResumeAfterDuck = false
@@ -71,15 +97,12 @@ const registerPlaybackService = async() => {
       return
     }
 
-    // 中断开始（原生仅发 { paused: true }）：iOS 此刻已将播放器暂停，
-    // 只要收到 began 中断必然是播放中被打断，故标记结束时要恢复。
     if (paused) {
       shouldResumeAfterDuck = true
       void pause()
       return
     }
 
-    // 中断结束（原生发 { paused: false } 且带 shouldResume）：按标记恢复播放。
     if (shouldResumeAfterDuck) {
       shouldResumeAfterDuck = false
       void play()

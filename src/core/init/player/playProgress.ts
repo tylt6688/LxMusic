@@ -60,6 +60,7 @@ export default () => {
   // 与帧循环，避免 BackgroundTimer 在后台仍每秒经 Bridge 取播放位置 / 写进度 / 上报 Scrobble，
   // 造成 iOS「后台活动」耗电（音频由原生继续播放，不受影响）。
   let isAppActive = AppState.currentState === 'active'
+  let wasInBackground = false
   // 进度条拖动进行中：此时歌词时钟由拖动预览 hold 在手指位置，进度条 UI 也跟随手指。
   let isDragging = false
   // 最近一次 seek/点击跳转的目标位置（毫秒），-1 表示当前不在 seek 沉降窗口内。
@@ -359,6 +360,7 @@ export default () => {
   AppState.addEventListener('change', (state) => {
     isAppActive = state == 'active'
     if (state == 'background') {
+      wasInBackground = true
       // 退后台：立即持久化一次进度，并停掉 1s 后台计时器与帧循环。否则 BackgroundTimer 在后台仍
       // 每秒经 Bridge 取播放位置 / 写进度 / 上报 Scrobble，造成 iOS「后台活动」耗电。音频由原生继续播放。
       savePlayInfoNow()
@@ -381,9 +383,12 @@ export default () => {
       // 否则退后台清除后回到前台不会恢复歌词同步/进度校准）。
       startUpdateTimeout()
     }
-    // 从后台切换回软件时，若开启开关且当前有歌曲但处于暂停状态，则自动恢复播放
-    if (state == 'active' && settingState.setting['player.autoPlayOnReturn'] && !playerState.isPlay && playerState.musicInfo.id) {
-      play()
+    // 控制中心等系统界面只会短暂进入 inactive，不能当作从后台返回。
+    if (state == 'active' && wasInBackground) {
+      wasInBackground = false
+      if (settingState.setting['player.autoPlayOnReturn'] && !playerState.isPlay && playerState.musicInfo.id) {
+        play()
+      }
     }
   })
 

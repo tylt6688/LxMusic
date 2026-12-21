@@ -1,5 +1,6 @@
 import TrackPlayer from 'react-native-track-player'
 import { defaultUrl } from '@/config'
+import { isPlaybackRequested } from '@/core/player/playStatus'
 import { NativeModules, Platform } from 'react-native'
 import settingState from '@/store/setting/state'
 import { seekToTime } from './seek'
@@ -250,7 +251,8 @@ export const loadTrackPlayerResource = async(musicInfo: LX.Player.PlayMusic, url
   if (!isTempTrack(track.id as string)) {
     if (time) await seekToTime(time)
     if (generation !== trackPlayerState.generation) return
-    if (!shouldAutoStart) {
+    // 异步入队或定位期间可能已经暂停或断开耳机。
+    if (!shouldAutoStart || (Platform.OS === 'ios' && !isPlaybackRequested())) {
       await TrackPlayer.pause()
     } else {
       await TrackPlayer.play()

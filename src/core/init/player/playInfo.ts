@@ -1,3 +1,4 @@
+import { AppState, Platform } from 'react-native'
 import { getPlayInfo } from '@/utils/data'
 import { getListMusics } from '@/core/list'
 import { playList, play } from '@/core/player/player'
@@ -18,5 +19,10 @@ export default async (setting: LX.AppSetting) => {
 
   await playList(info.listId, info.index)
 
-  if (setting['player.startupAutoPlay']) setTimeout(play)
+  if (setting['player.startupAutoPlay']) {
+    setTimeout(() => {
+      // iOS 在后台初始化播放器时只恢复曲目信息。
+      if (Platform.OS !== 'ios' || AppState.currentState === 'active') play()
+    })
+  }
 }

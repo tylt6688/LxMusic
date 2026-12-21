@@ -132,6 +132,12 @@ export const onWindowSizeChange = (
   }
 }
 
+export const onHeadphonesDisconnected = (handler: () => void) => {
+  if (!isIOS) return () => {}
+  const subscription = new NativeEventEmitter(UtilsModule).addListener('headphones-disconnected', handler)
+  return () => subscription.remove()
+}
+
 export const onRemoteCommand = (
   handler: (event: { command: string; position?: number }) => void
 ): (() => void) => {
