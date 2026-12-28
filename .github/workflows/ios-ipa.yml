@@ -14,12 +14,12 @@ permissions:
 jobs:
   build-ios-ipa:
     name: iOS IPA
-    runs-on: macos-14
+    runs-on: macos-15
     env:
       NO_FLIPPER: 1
       IOS_SCHEME: LxMusicMobile
       IOS_WORKSPACE: ios/LxMusicMobile.xcworkspace
-      IOS_BUNDLE_IDENTIFIER: cn.toside.music.mobile
+      IOS_BUNDLE_IDENTIFIER: com.lxmusicmobile.dev
       DERIVED_DATA_PATH: build/DerivedData
       ARCHIVE_PATH: build/LxMusicMobile.xcarchive
       IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
@@ -150,7 +150,7 @@ jobs:
         if: ${{ env.IOS_P12_BASE64 != '' && env.IOS_P12_PASSWORD != '' && env.IOS_MOBILEPROVISION_BASE64 != '' && env.IOS_TEAM_ID != '' }}
         shell: bash
         run: |
-          BUNDLE_IDENTIFIER="${IOS_BUNDLE_IDENTIFIER_SECRET:-cn.toside.music.mobile}"
+          BUNDLE_IDENTIFIER="${IOS_BUNDLE_IDENTIFIER_SECRET:-$IOS_BUNDLE_IDENTIFIER}"
           xcodebuild \
             -workspace "$IOS_WORKSPACE" \
             -scheme "$IOS_SCHEME" \
