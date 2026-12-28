@@ -16,6 +16,7 @@ jobs:
     name: iOS IPA
     runs-on: macos-15-intel
     env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
       NO_FLIPPER: 1
       IOS_SCHEME: LxMusicMobile
       IOS_WORKSPACE: ios/LxMusicMobile.xcworkspace
@@ -31,6 +32,9 @@ jobs:
     steps:
       - name: Check out git repository
         uses: actions/checkout@v4
+
+      - name: Verify Xcode version
+        run: xcodebuild -version
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
