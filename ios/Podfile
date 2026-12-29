@@ -14,6 +14,21 @@ if linkage != nil
   use_frameworks! :linkage => linkage.to_sym
 end
 
+# React Native 0.81's fmt 11.0.2 cannot compile with the Xcode 26.4+ toolchain.
+# Keep the fmt podspec and RCT-Folly's version requirement in sync.
+# https://github.com/facebook/react-native/issues/55601
+fmt_specs = File.expand_path('../node_modules/react-native/third-party-podspecs', __dir__)
+fmt_and_folly = {
+  'fmt.podspec' => /(?<=["'])11\.0\.2(?=["'])/,
+  'RCT-Folly.podspec' => /(?<=["'])11\.0\.2(?=["'])/,
+}
+fmt_and_folly.each do |filename, version_pin|
+  path = File.join(fmt_specs, filename)
+  contents = File.read(path)
+  updated = contents.gsub(version_pin, '12.1.0')
+  File.write(path, updated) if updated != contents
+end
+
 def lx_build_libflac_xcframework
   script = File.join(__dir__, 'Vendor', 'LXLibFLAC', 'build_xcframework.sh')
   Pod::UI.puts 'Building LXLibFLAC xcframework...'.green
